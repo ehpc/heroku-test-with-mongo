@@ -1,0 +1,45 @@
+name: Dependency validation
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongodb:
+        image: mongo:6.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\")'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Exercise Mongoose model
+        run: |
+          node -e 'const mongoose = require("mongoose"); const User = require("./models/users"); (async () => { await mongoose.connect("mongodb://127.0.0.1:27017/security_validation"); await User.create({ username: "smoke", email: "smoke@example.invalid" }); const user = await User.findOne({ username: "smoke" }); if (!user || user.email !== "smoke@example.invalid") throw Error("model lookup failed"); await mongoose.disconnect(); })().catch(error => { console.error(error); process.exit(1); });'
+      - name: Exercise application route
+        env:
+          API_URL: 'test-#INN#'
+          PORT: '3010'
+        run: |
+          node server.js > /dev/null 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --silent --fail --max-time 5 http://127.0.0.1:3010/ | grep -F 'Wow test-134235345435'; then exit 0; fi
+            sleep 2
+          done
+          exit 1
