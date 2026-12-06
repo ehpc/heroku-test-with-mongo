@@ -1,6 +1,7 @@
 const express = require("express");
 const app = express();
 const morgan = require("morgan");
+const { engine } = require("express-handlebars");
 const path = require("path");
 
 app.use(morgan("dev"));
@@ -15,6 +16,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 app.set("views", path.join(__dirname, "views"));
+app.engine("hbs", engine({ extname: ".hbs", defaultLayout: false }));
 app.set("view engine", "hbs");
 
 app.get('/', (req, res) => {
