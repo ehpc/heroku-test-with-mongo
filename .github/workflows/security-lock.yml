@@ -57,7 +57,11 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 20); do
-            if curl --silent --fail --max-time 5 http://127.0.0.1:3010/ | grep -F 'Wow test-134235345435'; then exit 0; fi
+            if curl --silent --fail --max-time 5 http://127.0.0.1:3010/ > /dev/null; then
+              google-chrome --headless --no-sandbox --disable-gpu --disable-background-networking --user-data-dir="$RUNNER_TEMP/mongo-chrome" --dump-dom http://127.0.0.1:3010/ > "$RUNNER_TEMP/mongo-dom.html"
+              grep -F '<body>Wow test-134235345435</body>' "$RUNNER_TEMP/mongo-dom.html"
+              exit 0
+            fi
             sleep 2
           done
           exit 1
